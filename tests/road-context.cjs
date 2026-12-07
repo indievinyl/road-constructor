@@ -1,0 +1,50 @@
+// Run with PLAYWRIGHT_MODULE and CHROME_PATH when not installed on PATH.
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const assert=require('node:assert/strict');
+const {pathToFileURL}=require('node:url');
+const path=require('node:path');
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true});
+ try{
+  const page=await browser.newPage({viewport:{width:1280,height:900}});
+  await page.route('https://**',route=>route.abort());
+  await page.goto(pathToFileURL(path.resolve(__dirname,'../dist/index.html')).href);
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const regulated=()=>page.locator('#map').getAttribute('aria-label').then(s=>s.includes('светофоры'));
+  await page.check('#below');await page.check('#peak1');
+  const undivided=await page.locator('#panoFrame').getAttribute('src');
+  await page.check('#median');await page.check('#below');
+  const divided=await page.locator('#panoFrame').getAttribute('src');
+  assert(divided&&divided!==undivided,'Median must select a different verified panorama');
+  assert(await page.locator('#panoFrame').isVisible());
+  await page.check('#signal');assert(!await regulated(),'Adjacent crossing exception applies with median and no children sign');
+  await page.check('#childrenSign');assert(await regulated(),'Children sign excludes adjacent crossing exception');
+  assert(await page.locator('#childrenEffect').isVisible());
+  await page.uncheck('#childrenSign');assert(!await regulated());
+  await page.uncheck('#median');await page.check('#below');assert(!await regulated(),'600 m exception must also work without a median');
+  await page.uncheck('#signal');assert(await regulated(),'Removing the 600 m exception restores regulation');
+  await page.check('#signal');assert(!await regulated());
+  await page.check('#above');await page.check('#ped');assert(await regulated(),'Independent flow criterion remains effective');
+  await page.check('#below');assert(!await regulated());
+  await page.check('#childrenSign');assert(await regulated(),'Children sign excludes exception without a median too');
+  await page.check('#peak0');assert(!await regulated(),'Sign alone does not force regulation on 1+1');
+  const narrow=await page.locator('#panoFrame').getAttribute('src');
+  assert(narrow&&(!narrow.includes('37.6243')&&!narrow.includes('37.6029')),'Do not show a non-parking panorama for drawn parking');
+  if(narrow)assert.match(await page.locator('#photoProfile').textContent(),/парковк/i);
+  else assert(await page.locator('#photoMissing').isVisible());
+  await page.locator('#compareRange').evaluate(e=>{e.value=100;e.dispatchEvent(new Event('input',{bubbles:true}))});
+  assert.equal(await page.locator('#panoFrame').getAttribute('src'),undivided,'Before view uses source profile');
+  await page.locator('#compareRange').evaluate(e=>{e.value=0;e.dispatchEvent(new Event('input',{bubbles:true}))});
+  assert.equal(await page.locator('#panoFrame').getAttribute('src'),narrow);
+  await page.check('#peak2');assert(!await page.locator('#panoFrame').isVisible(),'No wrong fallback for missing profile');
+  assert.equal(await page.locator('#panoFrame').getAttribute('src'),null,'Remove stale panorama');
+  assert(await page.locator('#photoMissing').isVisible());
+  await page.check('#peak0');assert(await page.locator('#panoFrame').isVisible()||await page.locator('#photoMissing').isVisible());
+  await page.locator('#lanes button[value="1+1"]').click();
+  assert(await page.locator('#panoFrame').isVisible(),'Unchanged 1+1 can use the non-parking example');
+  assert.notEqual(await page.locator('#panoFrame').getAttribute('src'),narrow,'Same lane count with different parking changes example');
+  await page.setViewportSize({width:390,height:844});
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'No mobile overflow');
+  assert.deepEqual(errors,[]);console.log('PASS panorama direction/median/source switching, missing profiles, children rule and mobile width');
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
