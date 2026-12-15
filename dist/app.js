@@ -1,13 +1,34 @@
 const el=id=>document.getElementById(id);
-const labels={district:'Районная улица',median:'Разделительная полоса',signal:'Переход между двумя соседними регулируемыми переходами, расстояние между ними ≤ 600 м',childrenSign:'Переход в зоне действия знака 1.23 «Дети»',school:'Общеобразовательная школа',hump:'Искусственная неровность (ИН)',crash:'Очаг ДТП'};
+const labels={district:'Районная улица',median:'Разделительная полоса',signal:'Переход между двумя соседними регулируемыми переходами, расстояние между ними ≤ 600 м',childrenSign:'Переход в зоне действия знака 1.23 «Дети»',school:'Общеобразовательная школа',hump:'Искусственная неровность (ИН)',crash:'Очаг ДТП',island:'Предлагать островок безопасности'};
 const state={lanes:'2+2',speed:40};
 for(const [id,label] of Object.entries(labels)){
  const row=document.createElement('label');row.className='tog';row.textContent=label;
- const input=document.createElement('input');input.type='checkbox';input.id=id;row.append(input);el('flags').append(row);
+ const input=document.createElement('input');input.type='checkbox';input.id=id;row.append(input);if(id==='island')input.checked=true;el('flags').append(row);
  if(id==='childrenSign'){
    const note=document.createElement('p');note.id='childrenEffect';note.className='note';note.hidden=true;note.setAttribute('aria-live','polite');el('flags').append(note);
  }
 }
+// Group controls without changing their identifiers or event handling.
+const flags=el('flags');
+flags.previousElementSibling.textContent='Характер улицы';
+function controlGroup(id,title){const section=document.createElement('section');section.id=id;const h=document.createElement('h2');h.textContent=title;section.append(document.createElement('hr'),h);flags.parentElement.insertBefore(section,el('dailyWrap'));return section;}
+const soGroup=controlGroup('soFactors','Факторы для СО');
+for(const id of ['childrenSign','signal','crash','school']){soGroup.append(el(id).closest('label'));if(id==='childrenSign')soGroup.append(el('childrenEffect'));}
+const standardGroup=controlGroup('standardFactors','ГОСТ 70716 · параметры перехода');
+const speedLabel=el('speed').previousElementSibling;standardGroup.append(speedLabel,el('speed'),el('median').closest('label'),el('raisedWrap'),el('dailyWrap'));
+el('dailyWrap').open=true;
+el('dailyWrap').querySelector('summary').textContent='Суточный поток';
+const speedHint=document.createElement('p');speedHint.id='speedHint';speedHint.className='note';speedHint.textContent='Скорость и суточный поток совместно определяют результат таблицы 1. Выберите суточный поток, чтобы сравнить варианты скорости.';standardGroup.insertBefore(speedHint,el('dailyWrap'));
+const constructionGroup=document.createElement('section');constructionGroup.id='constructionFactors';constructionGroup.innerHTML='<hr><h2>Конструктивные особенности</h2>';standardGroup.after(constructionGroup);for(const id of ['hump','island'])constructionGroup.append(el(id).closest('label'));
+// Keep the optional standard assessment below the main controls.
+constructionGroup.insertBefore(el('district').closest('label'),el('hump').closest('label'));
+flags.previousElementSibling.remove();flags.remove();
+soGroup.querySelector('h2').remove();
+const assessment=document.createElement('details');assessment.id='standardAssessment';
+const assessmentTitle=document.createElement('summary');assessmentTitle.textContent='Оценка перехода по ГОСТ 70716';assessment.append(assessmentTitle);
+standardGroup.querySelector('h2').remove();standardGroup.querySelector('hr').remove();
+assessment.append(...standardGroup.childNodes);standardGroup.remove();constructionGroup.after(assessment);
+assessment.style.marginTop='24px';
 for(const [id,options] of [['lanes',['2+2','2+1','1+1']],['speed',[40,50,60]]]){
  for(const option of options){const button=document.createElement('button');button.value=String(option);button.textContent=id==='speed'&&option===40?'≤ 40':option;button.onclick=()=>{state[id]=option;render()};el(id).append(button)}
 }
@@ -77,36 +98,43 @@ function paint(canvas,a,b,m,project,height){
  }}
  if(project.t7){for(const [x,y] of [[630,y0-30],[420,end+10]]){box(x,y,20,20,'#24382c',4);c.fillStyle='#f6c651';c.beginPath();c.arc(x+10,y+10,6,0,Math.PI*2);c.fill()}}
  c.fillStyle='#315842';c.font='600 17px Arial';c.fillText('←   '+a+' '+(a===1?'полоса':a<5?'полосы':'полос'),34,y0-49);c.fillText(b+' '+(b===1?'полоса':b<5?'полосы':'полос')+'   →',34,end+62);
- if(project.district){speedSign(850,y0-67);speedSign(225,end+67)}
- cv.setAttribute('aria-label','Предлагаемый профиль '+a+'+'+b+(project.signal?', светофоры и стоп-линии':'')+(m?', с разделительной полосой':'')+(project.district?', проектное ограничение 30 км/ч':''))
+ if(project.district&&!project.signal){speedSign(850,y0-67);speedSign(225,end+67)}
+ cv.setAttribute('aria-label','Предлагаемый профиль '+a+'+'+b+(project.signal?', светофоры и стоп-линии':'')+(m?', с разделительной полосой':'')+(project.district&&!project.signal?', проектное ограничение 30 км/ч':''))
 }
-// Only visually reviewed, two-way street profiles are eligible. No lane-total fallback.
-const streets={
- '1+1:false:parking':{address:'Улица Ефремова, у дома 9',point:'37.574241,55.724725',heading:45,parkingSides:2},
- '1+1:false':{address:'Большая Никитская улица, у дома 17с2',point:'37.6029,55.75694',heading:105},
- '2+2:true':{address:'Осенний бульвар, у метро «Крылатское»',point:'37.40765,55.7577',heading:165},
- '2+2:false':{address:'Луговой проезд, у дома 9к1',point:'37.75285,55.64714',heading:175}
-};
-function panorama(profile,median,mode,parkingSides=0){
- const key=profile.join('+')+':'+median+(parkingSides?':parking':'');
- const candidate=streets[key];
- const street=candidate&&(!parkingSides||candidate.parkingSides>=parkingSides)?candidate:null;
- el('photoProfile').textContent=mode+' · '+profile.join('+')+' · двустороннее движение · '+(median?'с разделительной полосой':'без разделительной полосы')+(parkingSides?' · парковка '+(parkingSides===2?'с обеих сторон':'с одной стороны'):'');
- el('panoFrame').hidden=el('panoLink').hidden=!street;
- el('photoMissing').hidden=Boolean(street);
- el('photoScope').hidden=!street;
- el('photoScope').textContent=parkingSides?'На панораме — двустороннее движение и размеченная парковка с обеих сторон. Обустройство перехода показано на схеме выше.':'Пример полосности и разделения направлений. Обустройство перехода показано на схеме выше.';
- if(!street){
-   el('photoAddress').textContent='';el('photoMissing').textContent=parkingSides?'Для этого профиля пока нет проверенной панорамы с размеченной парковкой '+(parkingSides===2?'с обеих сторон.':'с одной стороны.'):'Для этого профиля проверенная панорама пока не подобрана.';
-   el('panoFrame').removeAttribute('src');el('panoLink').removeAttribute('href');state.photo=null;return;
- }
+// Observations describe the actual location, never the proposed design.
+// null means the crossing feature has not been visually verified.
+const streets=[
+ {id:'vladimirskaya',address:'1-я Владимирская улица · 55.757746, 37.774970',point:'37.774970,55.757746',heading:160,lanes:'2+2',median:false,signal:false,island:true,note:'Пример 2+2 с островком без СО по указанной вами точке.'},
+ {id:'efremova',address:'Улица Ефремова, у домов 13 и 12с2',point:'37.57375,55.72445',heading:225,lanes:'1+1',median:false,signal:false,note:'1+1, без разделительной полосы; нерегулируемый переход, парковка по краям.'},
+ {id:'mytnaya',address:'Мытная улица, у дома 7',point:'37.6172,55.72205',heading:345,lanes:'2+1',median:false,signal:false,note:'Пример 2+1 без разделительной полосы. Встречная полоса используется общественным транспортом; направление требует уточнения.'},
+ {id:'lugovoy',address:'Луговой проезд, у дома 9к1',point:'37.752957,55.647176',heading:90,lanes:'2+2',median:false,signal:true,note:'2+2 без разделительной полосы. На панораме есть светофор и стоп-линии.'},
+ {id:'user-median',address:'Пример по выбранной точке · 55.849056, 37.364831',point:'37.364831,55.849056',heading:0,lanes:'2+2',median:true,signal:null,note:'Пример 2+2 с разделителем по указанной вами точке. Обустройство перехода может отличаться.'},
+ {id:'user-island',address:'Пример 2+1 с островком · выбранная вами точка',point:'37.441727,55.850198',heading:0,lanes:'2+1',median:false,signal:null,island:true,customUrl:'https://yandex.ru/maps/213/moscow/?l=mrc&ll=37.441727%2C55.850198&mrc%5Bid%5D=3197913941&mrc%5BsegmentIndex%5D=101&z=17.66',note:'Пример с островком по вашей ссылке. Островок не считается протяжённой разделительной полосой.'}
+];
+function panorama(scheme,mode){
+ const lanes=scheme.lanes.slice().sort((a,b)=>b-a).join('+');
+ const median=Boolean(scheme.median); // Islands do not affect the street panorama selection.
+ const candidates=streets.filter(s=>s.lanes===lanes&&s.median===median);
+ const street=(lanes==='2+1'&&scheme.island==='modular'&&!median?streets.find(s=>s.id==='user-island'):null)||candidates.find(s=>s.signal===scheme.signal)||candidates[0]||streets.slice().sort((a,b)=>(Number(b.median===median)*4+Number(b.signal===scheme.signal))-(Number(a.median===median)*4+Number(a.signal===scheme.signal)))[0];
+ const differences=[];
+ if(street.lanes!==lanes)differences.push('Полосность примера '+street.lanes+' отличается от схемы '+lanes+'.');
+ if(street.median!==median)differences.push('Разделение направлений отличается от схемы.');
+ if(street.signal!==null&&street.signal!==scheme.signal)differences.push(street.signal?'В примере есть светофор и стоп-линии; в предложении их нет.':'В примере нерегулируемый переход; в предложении предусмотрены светофор и стоп-линии.');
+ el('photoProfile').textContent=mode+' · '+scheme.lanes.join('+')+' · '+(scheme.signal?'Со светофором':'Без светофора')+' · '+(median?'С разделением направлений':'Без разделительной полосы');
+ el('panoFrame').hidden=false;el('panoLink').hidden=false;
+ el('photoMissing').hidden=true;el('photoScope').hidden=false;el('photoAudit').hidden=true;
+ el('photoScope').textContent='Пример похожей улицы. '+street.note+' '+differences.join(' ');
+ el('photoAddress').textContent='Москва · '+street.address;
+ const key=street.id;
  if(state.photo===key)return;
  state.photo=key;
- const {address,point,heading}=street;
- const params=new URLSearchParams({l:'stv,sta',ll:point,'panorama[point]':point,'panorama[direction]':heading+',0','panorama[span]':'105,70','panorama[full]':'true',z:'18'});
- el('photoAddress').textContent='Москва · '+address;
- el('panoFrame').src='https://yandex.ru/map-widget/v1/?'+params;
- el('panoLink').href='https://yandex.ru/maps/213/moscow/?'+params;
+ const params=new URLSearchParams({l:'stv,sta',ll:street.point,'panorama[point]':street.point,'panorama[direction]':street.heading+',0','panorama[span]':'105,70','panorama[full]':'true',z:'18'});
+ el('panoFrame').src=street.customUrl?street.customUrl.replace('https://yandex.ru/maps/213/moscow/','https://yandex.ru/map-widget/v1/'):'https://yandex.ru/map-widget/v1/?'+params;
+ el('panoLink').href=street.customUrl||'https://yandex.ru/maps/213/moscow/?'+params;
+}
+function crossingScheme(a,b,median,project){
+ const parking=[project.before[0]>a,project.before[1]>b];
+ return {lanes:[a,b],direction:'two-way',crossing:true,median:Boolean(median),stripe:Boolean(project.stripe),parking,buffers:parking.slice(),signal:Boolean(project.signal),stopLines:Boolean(project.signal),island:project.island?'modular':'none',hump:Boolean(project.hump),t7:Boolean(project.t7),speedSign:project.district&&!project.signal?30:'none'};
 }
 function updateSplit(){
  const percent=Number(el('compareRange').value);
@@ -116,8 +144,8 @@ function updateSplit(){
  el('allAfter').hidden=percent===100;
  el('allAfter').setAttribute('aria-pressed',percent===0);
  el('compareRange').setAttribute('aria-valuetext',percent===0?'Предложение целиком':percent===100?'Было целиком':'Было слева '+percent+'%, предложение справа '+(100-percent)+'%');
- const profile=percent===100?state.sourceProfile:state.projectProfile;
- if(profile)panorama(profile,state.median,percent===100?'Исходный профиль':'Предлагаемый профиль',percent===100?0:state.projectParkingSides);
+ const scheme=percent===100?state.sourceScheme:state.projectScheme;
+ if(scheme)panorama(scheme,percent===100?'Исходная схема':'Предлагаемая схема');
 }
 function draw(a,b,m,project){
  const [oldA,oldB]=project.before;
@@ -125,8 +153,8 @@ function draw(a,b,m,project){
  paint(el('original'),oldA,oldB,m,{before:project.before,hump:el('hump').checked},height);
  el('original').setAttribute('aria-label','Исходный профиль '+oldA+'+'+oldB);
  paint(el('map'),a,b,m,project,height);
- state.projectParkingSides=Number(oldA>a)+Number(oldB>b);
- state.sourceProfile=[oldA,oldB];state.projectProfile=[a,b];state.median=Boolean(m);
+ state.sourceScheme=crossingScheme(oldA,oldB,m,{before:project.before,hump:el('hump').checked});
+ state.projectScheme=crossingScheme(a,b,m,project);
  updateSplit();
 }
 function updatePeakTiles(){
@@ -228,14 +256,16 @@ function updateAdvice(a,b,median,{daily,peakBand}){
  const four=target[0]+target[1]>=4,flowCriterion=el('above').checked&&el('ped').checked;
  const childrenSign=el('childrenSign').checked;
  const adjacent=el('signal').checked;
- const rule=target.every(n=>n>=2)&&(childrenSign||!adjacent);
+ // Project interpretation: ROSDORNII letter 01-13/657 dated 03.04.2015 (GOST 52289-2004, 7.2.15). User explicitly excludes the letter's 5 m condition from this model.
+ const rule=!median&&target.every(n=>n>=2)&&(childrenSign||!adjacent);
  const reason=childrenSign?'Переход находится в зоне действия знака 1.23 «Дети».':'Для многополосного перехода не указаны два соседних регулируемых перехода на расстоянии до 600 м друг от друга.';
  el('raisedWrap').hidden=!median;
+ el('speedHint').textContent=daily===null?'Без суточного потока скорость не определяет результат таблицы 1. Выберите диапазон ниже.':'Скорость и суточный поток учтены совместно по таблице 1; внутри одного диапазона результат может совпадать.';
  const code=daily===null?null:tableCode(target[0]+target[1],median&&el('raised').checked,daily,state.speed);
  const signal=Boolean(flowCriterion||rule||code==='Н');
  const childrenEffect=el('childrenEffect');childrenEffect.hidden=!childrenSign;
  if(childrenSign){
-   const effect=target.every(n=>n>=2)
+   const effect=!median&&target.every(n=>n>=2)
      ?adjacent&&!flowCriterion&&code!=='Н'
        ?'Знак «Дети» исключает послабление для соседних регулируемых переходов: предлагаем СО с вызывной пешеходной фазой.'
        :'СО уже требуется для этого варианта. Знак «Дети» дополнительно исключает послабление для соседних регулируемых переходов.'
@@ -257,7 +287,7 @@ function updateAdvice(a,b,median,{daily,peakBand}){
  }
  el('signalResult').textContent=message;
  const school=el('school').checked,crash=el('crash').checked;
- const island=target.some(n=>n>1)||school;
+ const island=el('island').checked&&(target.some(n=>n>1)||school);
  const stripe=!island&&!median;
  const hump=!signal&&(el('hump').checked||school||crash||code==='ДС');
  const reduced=target[0]<a||target[1]<b;
@@ -267,10 +297,10 @@ function updateAdvice(a,b,median,{daily,peakBand}){
  items.push(reduced?'Обозначить уширение тротуара разметкой на ширину полосы платной парковки. Оставить проход к переходу и зону видимости свободными. Через год после нанесения разметки рекомендуется заменить её бортовым камнем по контуру уширения.':'Проверить возможность уширения тротуара разметкой в створе перехода. Если разметку нанесут, через год рекомендуется установить по её контуру бортовой камень. При наличии парковочного кармана разместить платные места за пределами зоны видимости.');
  if(island)items.push('Установить короткий модульный островок в створе перехода и обеспечить проход в уровне покрытия. Проверить ширину и доступность по п. 7.1 ГОСТ Р 70716.');
  if(!signal)items.push(el('hump').checked?'Учесть существующую искусственную неровность в расчёте пропускной способности.':hump?'Рассмотреть ИН на подходах. Проверить допустимость для категории улицы и маршрутов транспорта по ГОСТ Р 52605.':'Оценить необходимость ИН по фактической скорости и условиям применения ГОСТ Р 52605.');
- const district=el('district').checked;
+ const district=el('district').checked&&!signal;
  if(district)items.unshift('Ввести ограничение скорости 30 км/ч на районной улице в зоне пешеходного перехода.');
- else if(state.speed>40)items.push('Рассмотреть снижение ограничения с '+state.speed+' до 30 км/ч в зоне перехода. Это проектный вариант. Для проверки по таблице 1 используется действующее ограничение.');
- else items.push('Для категории ≤ 40 км/ч проверить фактическую скорость на подходах. Если действующий лимит выше 30 км/ч, рассмотреть снижение до 30 км/ч.');
+ else if(!signal&&state.speed>40)items.push('Рассмотреть снижение ограничения с '+state.speed+' до 30 км/ч в зоне перехода. Это проектный вариант. Для проверки по таблице 1 используется действующее ограничение.');
+ else if(!signal)items.push('Для категории ≤ 40 км/ч проверить фактическую скорость на подходах. Если действующий лимит выше 30 км/ч, рассмотреть снижение до 30 км/ч.');
  el('brief').textContent=[
    (reduced?'Сузить до ':target[0]>a||target[1]>b?'Расчётный вариант ':'Сохранить ')+target.join('+')+'.',
    signal?'Предусмотреть СО и стоп-линии.':t7?'Оставить нерегулируемый переход с Т.7.':'Оставить нерегулируемый переход.',
