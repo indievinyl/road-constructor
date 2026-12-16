@@ -132,22 +132,13 @@ const refresh=document.createElement('button');
 refresh.type='button';refresh.textContent='↻';refresh.title='Другая панорама';refresh.setAttribute('aria-label',refresh.title);
 refresh.style.cssText='font-size:22px;border:1px solid #bdcebf;border-radius:50%;width:36px;height:36px;cursor:pointer;background:white;color:#205544;flex:none';
 el('panoLink').before(refresh);
-const gaps=document.createElement('details');gaps.style.padding='16px 24px';
-gaps.innerHTML='<summary>Каких панорам не хватает</summary>';
 const kinds=['Без разделительной полосы','Разделительная полоса в разметке','Конструктивная разделительная полоса'];
 const kind=s=>s.median?2:s.stripe?1:0;
 const fits=(s,lanes,k,signal)=>s.lanes===lanes&&(s.anyMedian||kind(s)===k)&&s.signal===signal;
-for(const lanes of ['1+1','2+1','2+2','3+1','3+3']){
- const row=document.createElement('p');row.innerHTML='<b>'+lanes+'</b>';
- kinds.forEach((label,k)=>{
- const missing=[false,true].filter(signal=>!streets.some(s=>fits(s,lanes,k,signal)));
- if(missing.length)row.innerHTML+='<br>'+label+' — '+missing.map(v=>v?'с СО':'без СО').join(' и ');
- });gaps.append(row)
-}
-el('photoSection').append(gaps);
+
 const bump=document.createElement('div');bump.hidden=true;
 bump.innerHTML='<p style="padding:0 24px"><b>ИН · Крылатские Холмы, 24</b> · <a href="https://t.me/KrylatskoeLIVE/21991" target="_blank" rel="noopener">Фото с места ↗</a></p><iframe loading="lazy" title="ИН на Крылатских Холмах" style="width:100%;height:370px;border:0"></iframe>';
-gaps.before(bump);
+el('photoSection').append(bump);
 function panorama(scheme,mode,change=false){
  const lanes=scheme.lanes.join('+'),k=kind(scheme);
  const key=[lanes,k,scheme.signal,scheme.island,scheme.hump,mode].join('/');
