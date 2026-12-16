@@ -112,8 +112,10 @@ const streets=[
  {id:'efremova',address:'Улица Ефремова, у домов 13 и 12с2',point:'37.57375,55.72445',heading:225,lanes:'1+1',median:false,signal:false,note:'1+1, без разделительной полосы; нерегулируемый переход, парковка по краям.'},
  {id:'mytnaya',address:'Мытная улица, у дома 7',point:'37.6172,55.72205',heading:345,lanes:'2+1',median:false,signal:false,note:'Пример 2+1 без разделительной полосы. Встречная полоса используется общественным транспортом; направление требует уточнения.'},
  {id:'lugovoy',address:'Луговой проезд, у дома 9к1',point:'37.752957,55.647176',heading:90,lanes:'2+2',median:false,signal:true,note:'2+2 без разделительной полосы. На панораме есть светофор и стоп-линии.'},
- {id:'vlad-raised',address:'1-я Владимирская улица · 55.757741, 37.775075',point:'37.775075,55.757741',heading:160,lanes:'2+2',median:true,signal:false,note:'Нерегулируемый переход с конструктивной разделительной полосой.'},
- ...['37.765667,55.745040','37.496635,55.868419','37.557665,55.876218','37.761258,55.671163'].map((point,i)=>({id:'one'+i,point,heading:i===1?338.177993:0,address:point.split(',').reverse().join(', '),lanes:'1+1',median:false,stripe:i===2,signal:null,note:'Режим перехода не подтверждён.'})),
+ {id:'vlad-raised',address:'1-я Владимирская улица · 55.757741, 37.775075',point:'37.775231,55.757794',heading:303,lanes:'2+2',median:true,signal:false,note:'Нерегулируемый переход с конструктивной разделительной полосой.'},
+ {id:'plekhanova',point:'37.765755,55.744844',heading:151.5,address:'Улица Плеханова',lanes:'1+1',median:false,signal:false,note:'Парковка с двух сторон, нерегулируемый переход.'},
+ {id:'one1',point:'37.496778,55.868366',heading:310,address:'Клинская улица',lanes:'1+1',median:false,stripe:true,signal:false,note:'Разделительная полоса в разметке, парковка с двух сторон.'},
+ {id:'novo',point:'37.761285,55.671184',heading:117,address:'Новороссийская улица · 11 декабря 2026',lanes:'1+1',median:false,stripe:true,signal:null,customUrl:'https://yandex.ru/maps/213/moscow/?l=mrc&ll=37.761285%2C55.671184&mrc%5Bid%5D=3212693402&mrc%5BsegmentIndex%5D=98&z=19.81',note:'1+1 с разделительной полосой в разметке. Режим перехода по кадру не подтверждён.'},
  {id:'user-island',address:'Пример 2+1 с островком · выбранная вами точка',point:'37.441727,55.850198',heading:0,lanes:'2+1',median:false,signal:null,island:true,customUrl:'https://yandex.ru/maps/213/moscow/?l=mrc&ll=37.441727%2C55.850198&mrc%5Bid%5D=3197913941&mrc%5BsegmentIndex%5D=101&z=17.66',note:'Пример с островком по вашей ссылке. Островок не считается протяжённой разделительной полосой.'}
 ];
 
@@ -160,7 +162,7 @@ function panorama(scheme,mode,change=false){
  const differences=[];
  if(street.lanes!==lanes)differences.push('Полосность примера '+street.lanes+' отличается от схемы '+lanes+'.');
  if(street.signal!==null&&street.signal!==scheme.signal)differences.push(street.signal?'В примере есть светофор и стоп-линии; в предложении их нет.':'В примере нерегулируемый переход; в предложении предусмотрены светофор и стоп-линии.');
- el('panoFrame').hidden=false;el('panoLink').hidden=false;
+ el('panoFrame').hidden=street.id==='novo';el('panoLink').hidden=false;
  el('photoMissing').hidden=true;el('photoScope').hidden=false;el('photoAudit').hidden=true;
  el('photoScope').textContent='Пример похожей улицы. '+street.note+' '+differences.join(' ');
  el('photoAddress').textContent='Москва · '+street.address;
@@ -168,7 +170,9 @@ function panorama(scheme,mode,change=false){
  if(state.photo===photoId)return;
  state.photo=photoId;
  const params=new URLSearchParams({l:'stv,sta',ll:street.point,'panorama[point]':street.point,'panorama[direction]':street.heading+','+(street.id==='one1'?6.461954:0),'panorama[span]':'105,70','panorama[full]':'true',z:'18'});
- el('panoFrame').src=street.customUrl?street.customUrl.replace('https://yandex.ru/maps/213/moscow/','https://yandex.ru/map-widget/v1/'):'https://yandex.ru/map-widget/v1/?'+params;
+ el('panoFrame').hidden=street.id==='novo';
+ el('panoLink').textContent=street.id==='novo'?'Открыть снимок № 98 в Яндекс Картах ↗':'Яндекс Панорамы ↗';
+ if(street.id!=='novo')el('panoFrame').src=street.customUrl?street.customUrl.replace('https://yandex.ru/maps/213/moscow/','https://yandex.ru/map-widget/v1/'):'https://yandex.ru/map-widget/v1/?'+params;
  el('panoLink').href=street.customUrl||'https://yandex.ru/maps/213/moscow/?'+params;
 }
 function crossingScheme(a,b,median,project){
