@@ -172,6 +172,15 @@ function updatePeakTiles(){
  state.peakFactor=factor;
 }
 function render(){
+ const single=state.lanes==='1+1', asymmetric=state.lanes==='2+1';
+ if(state.lastProfile!==state.lanes){
+   for(let i=0;i<3;i++)el('peak'+i).checked=false;
+   state.lastProfile=state.lanes;
+ }
+ el('peakWrap').hidden=single;
+ el('peakWrap').querySelector('legend').firstChild.nodeValue=asymmetric
+   ? 'Максимальная интенсивность в направлении с двумя полосами, прив. ед./ч '
+   : 'Пик в наиболее загруженном направлении, прив. ед./ч ';
  updatePeakTiles();
  const m=el('median').checked,crash=el('crash').checked;
  const base=m?1000:600;
@@ -183,12 +192,12 @@ function render(){
  if(!el('above').checked)el('ped').checked=false;
  const unknown=el('unknown').checked,selected=unknown||el('above').checked||el('below').checked;
  const selection=tileIndex('daily',5);
- const daily=selection!==null&&selection<4?selection:null,needsPeak=unknown&&daily===null;
+ const daily=selection!==null&&selection<4?selection:null,needsPeak=!single&&unknown&&daily===null;
  el('pedLimit').textContent=150;
  el('pedWrap').hidden=!el('above').checked;
  
- const peakBand=tileIndex('peak',3);
- const prompt=!selected?'Выберите, достигнут ли порог за 8 часов.':needsPeak&&peakBand===null?'Выберите диапазон пиковой интенсивности для наиболее загруженного направления.':'';
+ const peakBand=single?null:tileIndex('peak',3);
+ const prompt=!selected?'Выберите, достигнут ли порог за 8 часов.':needsPeak&&peakBand===null?(asymmetric?'Выберите максимальную интенсивность в направлении с двумя полосами.':'Выберите диапазон пиковой интенсивности для наиболее загруженного направления.'):'';
  el('pending').textContent=prompt;el('pending').hidden=!prompt;
  for(const id of ['results','brief','drawing','legend','photoSection'])el(id).hidden=Boolean(prompt);
  for(const id of ['lanes','speed'])for(const btn of el(id).children)btn.setAttribute('aria-pressed',btn.value===String(state[id]));
@@ -248,8 +257,9 @@ function updateAdvice(a,b,median,{daily,peakBand}){
    notes.push('Это предварительная схема. Для подтверждения нужна проверка пропускной способности полос с учётом перехода и парковки.');
  }else if(peakBand!==null&&peakBand>0){
    const needed=peakBand+1;
-   target[0]=target[1]=needed;
-   notes.push('Предлагаемый профиль '+target.join('+')+' по выбранному диапазону пика. В каждом направлении по '+needed+' полосы.');
+   target[0]=needed;
+   if(b!==1)target[1]=needed;
+   notes.push('Предлагаемый профиль '+target.join('+')+' по выбранному диапазону пика.' + (b===1?' Во встречном направлении остаётся одна полоса.':' В каждом направлении по '+needed+' полосы.'));
  }else if(!spare)notes.push('При 1+1 сохраняем по одной полосе для встречного движения.');
  else notes.push('Для предварительной оценки сужения выберите пиковый диапазон.');
  el('parking').textContent=notes.join(' ');
