@@ -109,8 +109,8 @@ function paint(canvas,a,b,m,project,height){
 // null means the crossing feature has not been visually verified.
 const signalComment='Интенсивности на этом участке неизвестны. Возможно, СО избыточный. Без замеров это только предположение.';
 const streets=[
- {id:'island100',address:'1+2 · островок безопасности',point:'37.442449,55.851000',lanes:'2+1',median:false,island:true,signal:false,customUrl:'https://yandex.ru/maps/213/moscow/?l=mrc&ll=37.442449%2C55.851000&mrc%5Bid%5D=3101752367&mrc%5BsegmentIndex%5D=100&z=20.02',note:'На переднем плане виден островок. Светофор виден только вдали.'},
- {id:'cosmos',address:'Улица Космонавтов',point:'37.654726,55.821373',heading:180,pitch:-13,lanes:'2+2',median:true,signal:true,note:'На снимке светофор, вероятно, закрыт чехлом. Режим указан по описанию участка. '+signalComment},
+ {id:'island100',address:'Химкинский бульвар',point:'37.442630,55.850999',heading:256,pitch:-4.62,lanes:'2+1',median:false,island:true,signal:false,customUrl:'https://yandex.ru/maps/213/moscow/?l=mrc&ll=37.442449%2C55.851000&mrc%5Bid%5D=3101752367&mrc%5BsegmentIndex%5D=100&z=20.02',note:'На панораме видна штриховка. Модульный островок виден в «Зеркалах».'},
+ {id:'cosmos',address:'Улица Космонавтов',point:'37.652737,55.821106',heading:6.232398,pitch:-5.573020,span:'75.433903,32.775895',lanes:'2+2',median:true,signal:true,note:signalComment},
  {id:'ost',address:'1-я Останкинская улица',point:'37.614152,55.823939',heading:38,pitch:-15,lanes:'1+1',median:false,anyMedian:true,signal:true,note:signalComment},
  {id:'sel',address:'Сельскохозяйственная улица',point:'37.641930,55.836072',heading:265,pitch:-12,lanes:'1+1',median:false,anyMedian:true,signal:true,note:signalComment},
  {id:'north12',address:'55.834162, 37.636844',point:'37.636844,55.834162',heading:165,pitch:-4,lanes:'2+1',median:false,anyMedian:true,signal:true,note:signalComment},
@@ -121,10 +121,13 @@ const streets=[
  {id:'vlad-raised',address:'1-я Владимирская улица · 55.757741, 37.775075',point:'37.775231,55.757794',heading:303,lanes:'2+2',median:true,signal:false,note:'Нерегулируемый переход с конструктивной разделительной полосой.'},
  {id:'plekhanova',point:'37.765755,55.744844',heading:151.5,address:'Улица Плеханова',lanes:'1+1',median:false,signal:false,note:'Парковка с двух сторон, нерегулируемый переход.'},
  {id:'one1',point:'37.496778,55.868366',heading:310,address:'Клинская улица',lanes:'1+1',median:false,stripe:true,signal:false,note:'Разделительная полоса в разметке, парковка с двух сторон.'},
- {id:'novo',point:'37.761285,55.671184',heading:117,address:'Новороссийская улица · 11 декабря 2026',lanes:'1+1',median:false,stripe:true,signal:null,customUrl:'https://yandex.ru/maps/213/moscow/?l=mrc&ll=37.761285%2C55.671184&mrc%5Bid%5D=3212693402&mrc%5BsegmentIndex%5D=98&z=19.81',note:'1+1 с разделительной полосой в разметке. Режим перехода по кадру не подтверждён.'},
- {id:'user-island',address:'Пример 2+1 с островком · выбранная вами точка',point:'37.441727,55.850198',heading:0,lanes:'2+1',median:false,signal:null,island:true,customUrl:'https://yandex.ru/maps/213/moscow/?l=mrc&ll=37.441727%2C55.850198&mrc%5Bid%5D=3197913941&mrc%5BsegmentIndex%5D=101&z=17.66',note:'Пример с островком по вашей ссылке. Островок не считается протяжённой разделительной полосой.'}
+ {id:'novo',point:'37.761285,55.671184',heading:117,address:'Новороссийская улица',lanes:'1+1',median:false,stripe:true,signal:null,customUrl:'https://yandex.ru/maps/213/moscow/?l=mrc&ll=37.761285%2C55.671184&mrc%5Bid%5D=3212693402&mrc%5BsegmentIndex%5D=98&z=19.81',note:'На панораме видна двойная сплошная. Разделительная полоса в разметке видна в «Зеркалах» от 11 декабря 2026 года.'},
 ];
 
+const otherMirror=document.createElement('a');
+otherMirror.href='https://yandex.ru/maps/213/moscow/?l=mrc&ll=37.441727%2C55.850198&mrc%5Bid%5D=3197913941&mrc%5BsegmentIndex%5D=101&z=17.66';
+otherMirror.textContent='Ещё один ракурс в «Зеркалах» ↗';otherMirror.target='_blank';otherMirror.rel='noopener';otherMirror.hidden=true;
+el('panoLink').after(otherMirror);
 const refresh=document.createElement('button');
 refresh.type='button';refresh.textContent='↻';refresh.title='Другая панорама';refresh.setAttribute('aria-label',refresh.title);
 refresh.style.cssText='font-size:22px;border:1px solid #bdcebf;border-radius:50%;width:36px;height:36px;cursor:pointer;background:white;color:#205544;flex:none';
@@ -160,6 +163,7 @@ function panorama(scheme,mode,change=false){
  refresh.hidden=pool.length<2;
  refresh.onclick=()=>panorama(scheme,mode,true);
  el('photoProfile').textContent=mode+' · '+lanes+' · '+(scheme.signal?'Со светофором':'Без светофора')+' · '+kinds[k];
+ otherMirror.hidden=true;
  if(!pool.length){
    state.photo=null;el('photoAddress').textContent='';
    for(const id of ['panoFrame','panoLink','photoScope','photoAudit'])el(id).hidden=true;
@@ -173,17 +177,17 @@ function panorama(scheme,mode,change=false){
  if(!island&&street.island)differences.push('В примере есть островок.');
  if(street.lanes!==lanes)differences.push('Полосность примера '+street.lanes+' отличается от схемы '+lanes+'.');
  if(street.signal!==null&&street.signal!==scheme.signal)differences.push(street.signal?'В примере есть светофор и стоп-линии; в предложении их нет.':'В примере нерегулируемый переход; в предложении предусмотрены светофор и стоп-линии.');
- el('panoFrame').hidden=!!street.customUrl;el('panoLink').hidden=false;
+ el('panoFrame').hidden=false;el('panoLink').hidden=false;
  el('photoMissing').hidden=true;el('photoScope').hidden=false;el('photoAudit').hidden=true;
  el('photoScope').textContent='Пример похожей улицы. '+street.note+' '+differences.join(' ');
  el('photoAddress').textContent='Москва · '+street.address;
- const photoId=street.id;
+ otherMirror.hidden=street.id!=='island100';const photoId=street.id;
  if(state.photo===photoId)return;
  state.photo=photoId;
- const params=new URLSearchParams({l:'stv,sta',ll:street.point,'panorama[point]':street.point,'panorama[direction]':street.heading+','+(street.id==='one1'?6.461954:street.pitch||0),'panorama[span]':'105,70','panorama[full]':'true',z:'18'});
- el('panoFrame').hidden=!!street.customUrl;
- el('panoLink').textContent=!!street.customUrl?'Открыть снимок № '+new URL(street.customUrl).searchParams.get('mrc[segmentIndex]')+' в Яндекс Картах ↗':'Яндекс Панорамы ↗';
- if(!street.customUrl)el('panoFrame').src=street.customUrl?street.customUrl.replace('https://yandex.ru/maps/213/moscow/','https://yandex.ru/map-widget/v1/'):'https://yandex.ru/map-widget/v1/?'+params;
+ const params=new URLSearchParams({l:'stv,sta',ll:street.point,'panorama[point]':street.point,'panorama[direction]':street.heading+','+(street.id==='one1'?6.461954:street.pitch||0),'panorama[span]':street.span||'105,70','panorama[full]':'true',z:'18'});
+ el('panoFrame').hidden=false;
+ el('panoLink').textContent=street.customUrl?'Яндекс Зеркала ↗':'Яндекс Панорамы ↗';
+ el('panoFrame').src='https://yandex.ru/map-widget/v1/?'+params;
  el('panoLink').href=street.customUrl||'https://yandex.ru/maps/213/moscow/?'+params;
 }
 function crossingScheme(a,b,median,project){
