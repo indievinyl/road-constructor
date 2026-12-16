@@ -1,9 +1,9 @@
 const el=id=>document.getElementById(id);
-const labels={district:'Районная улица',median:'Разделительная полоса',signal:'Переход между двумя соседними регулируемыми переходами, расстояние между ними ≤ 600 м',childrenSign:'Переход в зоне действия знака 1.23 «Дети»',school:'Общеобразовательная школа',hump:'Искусственная неровность (ИН)',crash:'Очаг ДТП',island:'Предлагать островок безопасности'};
+const labels={district:'Районная улица',median:'Конструктивно выделенная разделительная полоса',signal:'Переход между двумя соседними регулируемыми переходами, расстояние между ними ≤ 600 м',childrenSign:'Переход в зоне действия знака 1.23 «Дети»',school:'Общеобразовательная школа',hump:'Искусственная неровность (ИН)',crash:'Очаг ДТП',island:'Островок безопасности',painted:'Разделительная полоса в разметке'};
 const state={lanes:'2+2',speed:40};
 for(const [id,label] of Object.entries(labels)){
  const row=document.createElement('label');row.className='tog';row.textContent=label;
- const input=document.createElement('input');input.type='checkbox';input.id=id;row.append(input);if(id==='island')input.checked=true;el('flags').append(row);
+ const input=document.createElement('input');input.type='checkbox';input.id=id;row.append(input);el('flags').append(row);
  if(id==='childrenSign'){
    const note=document.createElement('p');note.id='childrenEffect';note.className='note';note.hidden=true;note.setAttribute('aria-live','polite');el('flags').append(note);
  }
@@ -19,7 +19,7 @@ const speedLabel=el('speed').previousElementSibling;standardGroup.append(speedLa
 el('dailyWrap').open=true;
 el('dailyWrap').querySelector('summary').textContent='Суточный поток';
 const speedHint=document.createElement('p');speedHint.id='speedHint';speedHint.className='note';speedHint.textContent='Скорость и суточный поток совместно определяют результат таблицы 1. Выберите суточный поток, чтобы сравнить варианты скорости.';standardGroup.insertBefore(speedHint,el('dailyWrap'));
-const constructionGroup=document.createElement('section');constructionGroup.id='constructionFactors';constructionGroup.innerHTML='<hr><h2>Конструктивные особенности</h2>';standardGroup.after(constructionGroup);for(const id of ['hump','island'])constructionGroup.append(el(id).closest('label'));
+const constructionGroup=document.createElement('section');constructionGroup.id='constructionFactors';constructionGroup.innerHTML='<hr><h2>Конструктивные особенности</h2>';standardGroup.after(constructionGroup);for(const id of ['hump','island','painted'])constructionGroup.append(el(id).closest('label'));
 // Keep the optional standard assessment below the main controls.
 constructionGroup.insertBefore(el('district').closest('label'),el('hump').closest('label'));
 flags.previousElementSibling.remove();flags.remove();
@@ -28,6 +28,10 @@ const assessment=document.createElement('details');assessment.id='standardAssess
 const assessmentTitle=document.createElement('summary');assessmentTitle.textContent='Оценка перехода по ГОСТ 70716';assessment.append(assessmentTitle);
 standardGroup.querySelector('h2').remove();standardGroup.querySelector('hr').remove();
 assessment.append(...standardGroup.childNodes);standardGroup.remove();constructionGroup.after(assessment);
+
+constructionGroup.append(el('painted').closest('label'),el('median').closest('label'));
+el('raisedWrap').remove();
+for(const id of ['painted','median'])el(id).addEventListener('input',()=>{if(el(id).checked)el(id==='median'?'painted':'median').checked=false});
 assessment.style.marginTop='24px';
 for(const [id,options] of [['lanes',['2+2','2+1','1+1']],['speed',[40,50,60]]]){
  for(const option of options){const button=document.createElement('button');button.value=String(option);button.textContent=id==='speed'&&option===40?'≤ 40':option;button.onclick=()=>{state[id]=option;render()};el(id).append(button)}
@@ -108,27 +112,62 @@ const streets=[
  {id:'efremova',address:'Улица Ефремова, у домов 13 и 12с2',point:'37.57375,55.72445',heading:225,lanes:'1+1',median:false,signal:false,note:'1+1, без разделительной полосы; нерегулируемый переход, парковка по краям.'},
  {id:'mytnaya',address:'Мытная улица, у дома 7',point:'37.6172,55.72205',heading:345,lanes:'2+1',median:false,signal:false,note:'Пример 2+1 без разделительной полосы. Встречная полоса используется общественным транспортом; направление требует уточнения.'},
  {id:'lugovoy',address:'Луговой проезд, у дома 9к1',point:'37.752957,55.647176',heading:90,lanes:'2+2',median:false,signal:true,note:'2+2 без разделительной полосы. На панораме есть светофор и стоп-линии.'},
- {id:'user-median',address:'Пример по выбранной точке · 55.849056, 37.364831',point:'37.364831,55.849056',heading:0,lanes:'2+2',median:true,signal:null,note:'Пример 2+2 с разделителем по указанной вами точке. Обустройство перехода может отличаться.'},
+ {id:'vlad-raised',address:'1-я Владимирская улица · 55.757741, 37.775075',point:'37.775075,55.757741',heading:160,lanes:'2+2',median:true,signal:false,note:'Нерегулируемый переход с конструктивной разделительной полосой.'},
+ ...['37.765667,55.745040','37.496635,55.868419','37.557665,55.876218','37.761258,55.671163'].map((point,i)=>({id:'one'+i,point,heading:i===1?338.177993:0,address:point.split(',').reverse().join(', '),lanes:'1+1',median:false,stripe:i===2,signal:null,note:'Режим перехода не подтверждён.'})),
  {id:'user-island',address:'Пример 2+1 с островком · выбранная вами точка',point:'37.441727,55.850198',heading:0,lanes:'2+1',median:false,signal:null,island:true,customUrl:'https://yandex.ru/maps/213/moscow/?l=mrc&ll=37.441727%2C55.850198&mrc%5Bid%5D=3197913941&mrc%5BsegmentIndex%5D=101&z=17.66',note:'Пример с островком по вашей ссылке. Островок не считается протяжённой разделительной полосой.'}
 ];
-function panorama(scheme,mode){
- const lanes=scheme.lanes.slice().sort((a,b)=>b-a).join('+');
- const median=Boolean(scheme.median); // Islands do not affect the street panorama selection.
- const candidates=streets.filter(s=>s.lanes===lanes&&s.median===median);
- const street=(lanes==='2+1'&&scheme.island==='modular'&&!median?streets.find(s=>s.id==='user-island'):null)||candidates.find(s=>s.signal===scheme.signal)||candidates[0]||streets.slice().sort((a,b)=>(Number(b.median===median)*4+Number(b.signal===scheme.signal))-(Number(a.median===median)*4+Number(a.signal===scheme.signal)))[0];
+
+const refresh=document.createElement('button');
+refresh.type='button';refresh.textContent='↻';refresh.title='Другая панорама';refresh.setAttribute('aria-label',refresh.title);
+refresh.style.cssText='font-size:22px;border:1px solid #bdcebf;border-radius:50%;width:36px;height:36px;cursor:pointer;background:white;color:#205544;flex:none';
+el('panoLink').before(refresh);
+const gaps=document.createElement('details');gaps.style.padding='16px 24px';
+gaps.innerHTML='<summary>Каких панорам не хватает</summary>';
+const kinds=['Без разделительной полосы','Разделительная полоса в разметке','Конструктивная разделительная полоса'];
+const kind=s=>s.median?2:s.stripe?1:0;
+for(const lanes of ['1+1','2+1','2+2','3+1','3+3']){
+ const row=document.createElement('p');row.innerHTML='<b>'+lanes+'</b>';
+ kinds.forEach((label,k)=>{
+ const missing=[false,true].filter(signal=>!streets.some(s=>s.lanes===lanes&&kind(s)===k&&s.signal===signal));
+ if(missing.length)row.innerHTML+='<br>'+label+' — '+missing.map(v=>v?'с СО':'без СО').join(' и ');
+ });gaps.append(row)
+}
+el('photoSection').append(gaps);
+const bump=document.createElement('div');bump.hidden=true;
+bump.innerHTML='<p style="padding:0 24px"><b>ИН · Крылатские Холмы, 24</b> · <a href="https://t.me/KrylatskoeLIVE/21991" target="_blank" rel="noopener">Фото с места ↗</a></p><iframe loading="lazy" title="ИН на Крылатских Холмах" style="width:100%;height:370px;border:0"></iframe>';
+gaps.before(bump);
+function panorama(scheme,mode,change=false){
+ const lanes=scheme.lanes.join('+'),k=kind(scheme);
+ const key=[lanes,k,scheme.signal,scheme.island,scheme.hump,mode].join('/');
+ if(!change&&state.profileKey===key&&state.hasHump===el('hump').checked)return;
+ state.profileKey=key;state.hasHump=el('hump').checked;
+ bump.hidden=!(scheme.hump||el('hump').checked);
+ if(!bump.hidden&&!bump.lastElementChild.hasAttribute('src'))bump.lastElementChild.src='https://t.me/KrylatskoeLIVE/21991?embed=1';
+ const group=streets.filter(s=>s.lanes===lanes&&kind(s)===k);
+ const matching=group.filter(s=>s.signal===scheme.signal||s.signal===null);
+ let pool=matching.length?matching:group;
+ if(lanes==='2+1'&&scheme.island==='modular'&&!k)pool=group.filter(s=>s.island);
+ refresh.hidden=pool.length<2;
+ refresh.onclick=()=>panorama(scheme,mode,true);
+ el('photoProfile').textContent=mode+' · '+lanes+' · '+(scheme.signal?'Со светофором':'Без светофора')+' · '+kinds[k];
+ if(!pool.length){
+   state.photo=null;el('photoAddress').textContent='';
+   for(const id of ['panoFrame','panoLink','photoScope','photoAudit'])el(id).hidden=true;
+   el('photoMissing').hidden=false;el('photoMissing').textContent='Для этой конфигурации пока нет панорамы.';return;
+ }
+ const choices=change?pool.filter(s=>s.id!==state.photo):pool;
+ const street=choices[Math.floor(Math.random()*choices.length)];
  const differences=[];
  if(street.lanes!==lanes)differences.push('Полосность примера '+street.lanes+' отличается от схемы '+lanes+'.');
- if(street.median!==median)differences.push('Разделение направлений отличается от схемы.');
  if(street.signal!==null&&street.signal!==scheme.signal)differences.push(street.signal?'В примере есть светофор и стоп-линии; в предложении их нет.':'В примере нерегулируемый переход; в предложении предусмотрены светофор и стоп-линии.');
- el('photoProfile').textContent=mode+' · '+scheme.lanes.join('+')+' · '+(scheme.signal?'Со светофором':'Без светофора')+' · '+(median?'С разделением направлений':'Без разделительной полосы');
  el('panoFrame').hidden=false;el('panoLink').hidden=false;
  el('photoMissing').hidden=true;el('photoScope').hidden=false;el('photoAudit').hidden=true;
  el('photoScope').textContent='Пример похожей улицы. '+street.note+' '+differences.join(' ');
  el('photoAddress').textContent='Москва · '+street.address;
- const key=street.id;
- if(state.photo===key)return;
- state.photo=key;
- const params=new URLSearchParams({l:'stv,sta',ll:street.point,'panorama[point]':street.point,'panorama[direction]':street.heading+',0','panorama[span]':'105,70','panorama[full]':'true',z:'18'});
+ const photoId=street.id;
+ if(state.photo===photoId)return;
+ state.photo=photoId;
+ const params=new URLSearchParams({l:'stv,sta',ll:street.point,'panorama[point]':street.point,'panorama[direction]':street.heading+','+(street.id==='one1'?6.461954:0),'panorama[span]':'105,70','panorama[full]':'true',z:'18'});
  el('panoFrame').src=street.customUrl?street.customUrl.replace('https://yandex.ru/maps/213/moscow/','https://yandex.ru/map-widget/v1/'):'https://yandex.ru/map-widget/v1/?'+params;
  el('panoLink').href=street.customUrl||'https://yandex.ru/maps/213/moscow/?'+params;
 }
@@ -148,12 +187,12 @@ function updateSplit(){
  if(scheme)panorama(scheme,percent===100?'Исходная схема':'Предлагаемая схема');
 }
 function draw(a,b,m,project){
- const [oldA,oldB]=project.before;
+ const [oldA,oldB]=project.before;project.island=el('island').checked;project.stripe=el('painted').checked;
  const height=Math.max(480,Math.max(a+b,oldA+oldB)*48+225);
- paint(el('original'),oldA,oldB,m,{before:project.before,hump:el('hump').checked},height);
+ paint(el('original'),oldA,oldB,m,{before:project.before,hump:el('hump').checked,island:el('island').checked,stripe:el('painted').checked},height);
  el('original').setAttribute('aria-label','Исходный профиль '+oldA+'+'+oldB);
  paint(el('map'),a,b,m,project,height);
- state.sourceScheme=crossingScheme(oldA,oldB,m,{before:project.before,hump:el('hump').checked});
+ state.sourceScheme=crossingScheme(oldA,oldB,m,{before:project.before,hump:el('hump').checked,island:el('island').checked,stripe:el('painted').checked});
  state.projectScheme=crossingScheme(a,b,m,project);
  updateSplit();
 }
@@ -269,9 +308,9 @@ function updateAdvice(a,b,median,{daily,peakBand}){
  // Project interpretation: ROSDORNII letter 01-13/657 dated 03.04.2015 (GOST 52289-2004, 7.2.15). User explicitly excludes the letter's 5 m condition from this model.
  const rule=!median&&target.every(n=>n>=2)&&(childrenSign||!adjacent);
  const reason=childrenSign?'Переход находится в зоне действия знака 1.23 «Дети».':'Для многополосного перехода не указаны два соседних регулируемых перехода на расстоянии до 600 м друг от друга.';
- el('raisedWrap').hidden=!median;
+ 
  el('speedHint').textContent=daily===null?'Без суточного потока скорость не определяет результат таблицы 1. Выберите диапазон ниже.':'Скорость и суточный поток учтены совместно по таблице 1; внутри одного диапазона результат может совпадать.';
- const code=daily===null?null:tableCode(target[0]+target[1],median&&el('raised').checked,daily,state.speed);
+ const code=daily===null?null:tableCode(target[0]+target[1],median,daily,state.speed);
  const signal=Boolean(flowCriterion||rule||code==='Н');
  const childrenEffect=el('childrenEffect');childrenEffect.hidden=!childrenSign;
  if(childrenSign){
@@ -297,15 +336,15 @@ function updateAdvice(a,b,median,{daily,peakBand}){
  }
  el('signalResult').textContent=message;
  const school=el('school').checked,crash=el('crash').checked;
- const island=el('island').checked&&(target.some(n=>n>1)||school);
- const stripe=!island&&!median;
+ const island=el('island').checked;
+ const stripe=el('painted').checked;
  const hump=!signal&&(el('hump').checked||school||crash||code==='ДС');
  const reduced=target[0]<a||target[1]<b;
  const items=[];
  if(median)items.push('Сохранить существующую разделительную полосу и проход в створе перехода.');
- if(stripe)items.push('Разделить встречные потоки осевой полосой в дорожной разметке.');
+ if(stripe)items.push('Сохранить разделительную полосу в разметке.');
  items.push(reduced?'Обозначить уширение тротуара разметкой на ширину полосы платной парковки. Оставить проход к переходу и зону видимости свободными. Через год после нанесения разметки рекомендуется заменить её бортовым камнем по контуру уширения.':'Проверить возможность уширения тротуара разметкой в створе перехода. Если разметку нанесут, через год рекомендуется установить по её контуру бортовой камень. При наличии парковочного кармана разместить платные места за пределами зоны видимости.');
- if(island)items.push('Установить короткий модульный островок в створе перехода и обеспечить проход в уровне покрытия. Проверить ширину и доступность по п. 7.1 ГОСТ Р 70716.');
+ if(island)items.push('Сохранить островок безопасности в створе перехода и обеспечить проход в уровне покрытия. Проверить ширину и доступность по п. 7.1 ГОСТ Р 70716.');
  if(!signal)items.push(el('hump').checked?'Учесть существующую искусственную неровность в расчёте пропускной способности.':hump?'Рассмотреть ИН на подходах. Проверить допустимость для категории улицы и маршрутов транспорта по ГОСТ Р 52605.':'Оценить необходимость ИН по фактической скорости и условиям применения ГОСТ Р 52605.');
  const district=el('district').checked&&!signal;
  if(district)items.unshift('Ввести ограничение скорости 30 км/ч на районной улице в зоне пешеходного перехода.');
@@ -315,12 +354,12 @@ function updateAdvice(a,b,median,{daily,peakBand}){
    (reduced?'Сузить до ':target[0]>a||target[1]>b?'Расчётный вариант ':'Сохранить ')+target.join('+')+'.',
    signal?'Предусмотреть СО и стоп-линии.':t7?'Оставить нерегулируемый переход с Т.7.':'Оставить нерегулируемый переход.',
    reduced?'Платная парковка и уширения разметкой.':'',
-   island?'Короткий модульный островок.':stripe?'Осевая разделительная полоса в разметке.':'',hump?'ИН на обоих подходах.':'',
+   island?'Островок безопасности.':'',median?'Конструктивная разделительная полоса.':stripe?'Разделительная полоса в разметке.':'',hump?'ИН на обоих подходах.':'',
    district?'Ограничение 30 км/ч.':'',
    peakBand!==null&&(district||signal)?'Полосность предварительная.':''
  ].filter(Boolean).join(' ');
  el('measures').replaceChildren(...items.map(text=>{const li=document.createElement('li');li.textContent=text;return li}));
- el('key').textContent=[district?'Проектное ограничение 30 км/ч':'',signal?'СО и стоп-линии':t7?'Светофоры Т.7':'',island?'Модульный островок':stripe?'Осевая разметка':'',reduced?'Парковка и уширение разметкой':'',hump?'ИН':''].filter(Boolean).join(' · ');
+ el('key').textContent=[district?'Проектное ограничение 30 км/ч':'',signal?'СО и стоп-линии':t7?'Светофоры Т.7':'',island?'Островок безопасности':'',median?'Конструктивная разделительная полоса':stripe?'Разделительная полоса в разметке':'',reduced?'Парковка и уширение разметкой':'',hump?'ИН':''].filter(Boolean).join(' · ');
  el('rL').textContent=target.join('+');el('planTitle').textContent=preliminary?'Предварительный вариант сужения':'Предлагаемая схема перегона';
  draw(...target,median,{before:[a,b],island,stripe,hump,signal,t7,district});
  el('summary').textContent=el('unknown').checked?'За 8 часов данных нет.':el('above').checked?'Транспортный поток за 8 часов достиг порога.':'Транспортный поток за 8 часов ниже порога.';
